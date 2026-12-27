@@ -259,7 +259,7 @@
         if (pick && !passed && run.partners?.voice?.status === "done") {
           const choose = el("voice-pick"), audio = el("voice-audio");
           for (const voice of data.voices) choose.add(new Option(voice.label, voice.id));
-          const load = () => { audio.src = `/audio/${choose.value}-${run.partners.voice.clip}.mp3`; };
+          const load = () => { audio.src = `/audio/${encodeURIComponent(choose.value)}-${encodeURIComponent(run.partners.voice.clip)}.mp3`; };
           choose.addEventListener("change", load); load();
           el("voice").hidden = false;
         }
