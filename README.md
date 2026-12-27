@@ -30,7 +30,7 @@
 
 ## What it is
 
-Every morning Slackwater wakes up, reads public NOAA wind, rain and tide data, and picks the calmest upcoming hours at Vero Beach, Florida. A second agent with no internet access redoes the math. If the two disagree, or the second one can't be reached, it recommends nothing.
+Every morning Slackwater wakes up, reads public NOAA wind, rain and tide data, and picks the calmest upcoming daylight hours at Vero Beach, Florida. A second agent with no internet access redoes the math. If the two disagree, or the second one can't be reached, it recommends nothing.
 
 **Who it's for:** anyone planning a paddle, a boat ride or a quiet hour by the water who wants to see why a time was picked.
 
@@ -56,13 +56,23 @@ flowchart LR
 
 Every morning at 6:30 Eastern, a Fly automation wakes the main Sprite, which:
 
-1. Reads the NOAA forecast and tide predictions, then picks the best hour in the next 24 and the next 48.
-2. Sends the raw inputs and each pick to `tide-checker`, a separate private Sprite. It rescores everything and also rejects storms and wind above 20 mph.
+1. Reads the NOAA forecast and tide predictions, then picks the best hour in the next 24 and the next 48. Hours that are dark, stormy or windier than 20 mph are never picked.
+2. Sends the raw inputs and each pick to `tide-checker`, a separate private Sprite. It rescores everything with the same rules, so it catches a tampered or mistaken pick but not a flaw in the formula.
 3. If the checker agrees, asks Pinecone for similar saved windows, then saves the new one.
 4. Has Deepgram read the 48-hour pick aloud in three voices. Visitors play saved clips, so page views cost nothing.
 5. Adds the result to a hash-chained history, including runs that failed.
 
 The main Sprite can only read two NOAA hosts. The checker has no internet access. Pinecone and Deepgram are reached through Fly's connectors, so their keys are never on a Sprite. Visitors can only read.
+
+**Calendar:** the page offers the 48-hour pick as a calendar file for Google, Apple or Outlook. It is only offered when the checker agreed and the window isn't over.
+
+**Which water:** the scores are for sheltered lagoon water. They don't cover the ocean, inlets, waves, gusts or marine warnings.
+
+**Catch log:** the calendar event links back to the page, which asks how it went. It also includes a reminder, if your calendar app supports them. Entries stay in your own browser and are never sent to us. You can download them as a spreadsheet.
+
+**Sonar view:** the next 24 hours drawn like a fishfinder, in the greens of GitHub's contribution graph. A taller, brighter echo is a better planning score. It charts the forecast and doesn't detect fish.
+
+**Ocean waves:** a button plays soft surf and moves a waterline. It is off until you press it, and it drops under the voice while the pick is read.
 
 **Logbook:** each 48-hour run saves its spoken forecast as a text file in Box. The connection can reach the whole Box account, so we use one made only for this. The code writes only to its `Slackwater` folder and refuses an account that holds anything else.
 
@@ -89,7 +99,7 @@ Outside a Sprite there are no connectors, so the partner steps report that they 
 - Wind, 50%: `100 - mph × 5`, never below 0.
 - Rain, 20%: `100 - chance of rain`.
 - Tide, 30%: `100 - minutes to the nearest high or low tide × 100 / 60`, never below 0. Minutes are counted from the middle of the forecast hour, so a 9 PM window is measured from 9:30 PM.
-- Missing data is never counted as zero. The other weights are scaled up, and the page shows what is missing.
+- Missing data is never counted as zero. The score uses what is left, the page shows what is missing, and the checker refuses any pick with a gap.
 
 ## Data
 

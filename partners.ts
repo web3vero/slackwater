@@ -37,13 +37,13 @@ export async function gateway(provider: string): Promise<string | null> {
   throw new Error("connector lookup failed")
 }
 
-async function call(url: string, init: RequestInit = {}) {
-  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(15_000) })
+async function call(url: string, init: RequestInit = {}, limitMs = 15_000) {
+  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(limitMs) })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return response
 }
 // The first call after a Sprite wakes can hang, so try up to three times with a short limit.
-// Only for calls that are safe to repeat: never for Deepgram (paid) or Box (would duplicate files).
+// Only for calls that are safe to repeat: never for Deepgram (paid; it has its own single retry) or Box (would duplicate files).
 export async function repeatable(url: string, init: RequestInit, limitMs = 5_000) {
   for (let attempt = 1; ; attempt++) {
     try {
@@ -60,7 +60,7 @@ export async function repeatable(url: string, init: RequestInit, limitMs = 5_000
     } catch (error) {
       if (attempt === 3 || (error as Error).cause === "final") throw error
     }
-    await Bun.sleep(300 * attempt)
+    await Bun.sleep(700 * attempt)
   }
 }
 const post = (body: unknown, headers = {}) => ({ method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) })
@@ -86,7 +86,7 @@ const localTideTime = (gmt: string) => new Intl.DateTimeFormat("en-US", {
 }).format(new Date(`${gmt.replace(" ", "T")}:00Z`))
 
 export const script = (p: Pick) =>
-  `Slackwater, by Web3Vero. The best-scoring window for Vero Beach is ${when(p.startTime)}. ${p.forecast ?? "Unknown sky"}, wind ${p.windMph} miles per hour, rain chance ${p.precipitationChance ?? "unknown"} percent. ${p.tide ? `${p.tide.type === "H" ? "High" : "Low"} tide is at ${localTideTime(p.tide.time)}.` : "Tide time is unavailable."} The score is ${p.score} out of 100. This is a planning aid, not a safety forecast.`
+  `Slackwater, by Web3Vero. The best-scoring window for Vero Beach is ${when(p.startTime)}. ${p.forecast ?? "Unknown sky"}, wind ${p.windMph} miles per hour, rain chance ${p.precipitationChance ?? "unknown"} percent. ${p.tide ? `${p.tide.type === "H" ? "High" : "Low"} tide is at ${localTideTime(p.tide.time)}.` : "Tide time is unavailable."} The score is ${p.score} out of 100. This is for sheltered lagoon water, not the ocean or inlets, and it is a planning aid, not a safety forecast.`
 
 // Finds the closest earlier window by its conditions, then saves this one.
 export const remember = (p: Pick, base = () => gateway("pinecone")) => step("Pinecone", base, async (url) => {
@@ -111,24 +111,31 @@ export function clipFromPath(path: string): string | null {
   return match && VOICES.some((v) => v.id === match[1]) ? clipName(match[1]!, Number(match[2])) : null
 }
 
+// Full readings measured about 450 bytes a letter or more; the one that was cut off had under 300.
+export const cutShort = (bytes: number, text: string) => bytes < text.length * 350
+
 // Makes one short clip per voice. Visitors only play saved files, so page views cost nothing.
 export const speak = (p: Pick, clip: number, base = () => gateway("deepgram"), dir = AUDIO_DIR) => step("Deepgram", base, async (url) => {
   await mkdir(dir, { recursive: true })
   // Written as one word, the voices spell the brand out letter by letter.
   const text = script(p).replace("Web3Vero", "Web 3 Vero")
-  for (const voice of VOICES) {
-    const audio = await (await call(`${url}/v1/speak?model=${voice.id}&encoding=mp3`, post({ text }))).arrayBuffer()
-    if (!audio.byteLength) throw new Error("empty audio")
+  // A full reading took 8 seconds when measured and sometimes far longer, so allow 45 and make the voices together.
+  await Promise.all(VOICES.map(async (voice) => {
+    const record = async () => (await call(`${url}/v1/speak?model=${voice.id}&encoding=mp3`, post({ text }), 45_000)).arrayBuffer()
+    let audio = await record()
+    // Deepgram once sent half a reading, without the safety line, and called it a success. One more try, then give up.
+    if (cutShort(audio.byteLength, text)) audio = await record()
+    if (cutShort(audio.byteLength, text)) throw new Error("audio was cut short")
     const file = `${dir}/${clipName(voice.id, clip)}`
     await Bun.write(`${file}.tmp`, audio)
     await rename(`${file}.tmp`, file)
-  }
+  }))
   return { status: "done", voices: VOICES.length, characters: text.length * VOICES.length, clip }
 })
 
 // Refuses any Box account that holds something other than our own folder.
 export const archive = (p: Pick, at: string, base = () => gateway("box")) => step("Box", base, async (url) => {
-  const root = await (await call(`${url}/2.0/folders/0/items?limit=100`)).json() as { total_count: number; entries: { id: string; type: string; name: string }[] }
+  const root = await (await repeatable(`${url}/2.0/folders/0/items?limit=100`, {})).json() as { total_count: number; entries: { id: string; type: string; name: string }[] }
   const ours = root.entries.find((e) => e.type === "folder" && e.name === "Slackwater")
   if (root.total_count > (ours ? 1 : 0)) return { status: "skipped", detail: "Box account is not empty" }
   const folder = ours?.id ?? (await (await call(`${url}/2.0/folders`, post({ name: "Slackwater", parent: { id: "0" } }))).json() as { id: string }).id

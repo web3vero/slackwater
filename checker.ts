@@ -13,9 +13,9 @@ export type Proposal = {
 }
 
 export function pickBest(periods: ForecastPeriod[], tides: TidePrediction[], now: number): ScoredPeriod | null {
-  // Only windows that haven't started. Prefer complete data, because a missing
+  // Only daylight, storm-free, moderate-wind windows that haven't started. Prefer complete data, because a missing
   // input changes the weights and can inflate a score.
-  const upcoming = scoreConditions(periods, tides, now).filter((p) => Date.parse(p.startTime) >= now)
+  const upcoming = scoreConditions(periods, tides, now).filter((p) => Date.parse(p.startTime) >= now && !p.avoid.length)
   const complete = upcoming.filter((p) => p.rainScore !== null && p.tideScore !== null)
   return (complete.length ? complete : upcoming)
     .reduce<ScoredPeriod | null>((best, p) => (!best || p.score > best.score ? p : best), null)
@@ -29,14 +29,15 @@ export const toPick = (p: ScoredPeriod) => ({
 export function check(p: Proposal) {
   const reasons: string[] = []
   const best = pickBest(p.periods, p.tides, p.now)
-  if (!best) reasons.push("no forecast periods left to score")
+  // Judge the proposed hour itself too, so a bad proposal is named for what it is.
+  const proposed = p.pick && scoreConditions(p.periods, p.tides, p.now).find((hour) => hour.startTime === p.pick!.startTime)
+  if (proposed) reasons.push(...proposed.avoid)
+  if (!best) reasons.push("no suitable daylight hour to recommend")
   else {
     if (JSON.stringify(toPick(best)) !== JSON.stringify(p.pick)) reasons.push("proposed pick does not match the recalculated one")
     if (best.tideScore === null) reasons.push("no tide data")
     if (best.precipitationChance === null) reasons.push("no rain data")
-    if (best.windMph > 20) reasons.push("wind above 20 mph")
     if (!best.forecast) reasons.push("no forecast text")
-    if (/thunder|storm|hurricane/i.test(best.forecast)) reasons.push("storms in the forecast")
   }
   const ageHours = (p.now - Date.parse(p.updatedAt)) / 3_600_000
   if (!(ageHours >= 0 && ageHours <= 12)) reasons.push("forecast is older than 12 hours or has a bad timestamp")

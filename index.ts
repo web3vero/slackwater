@@ -1,5 +1,7 @@
+import { calendarFile, latestPick } from "./calendar"
 import { chainIsIntact, readRuns } from "./chain"
 import { AUDIO_DIR, clipFromPath, VOICES } from "./partners"
+import { inDaylight, LAT, LON } from "./daylight"
 import { cached, limiter, SECURITY_HEADERS, runLimited } from "./guard"
 
 export type ForecastPeriod = {
@@ -30,12 +32,20 @@ export type ScoredPeriod = {
   tideScore: number | null
   nearestTide: { time: string; type: "H" | "L"; minutes: number } | null
   score: number
+  avoid: string[]
 }
 
-const LAT = 27.6386
-const LON = -80.3973
 const TIDE_STATION = "8722125"
 const USER_AGENT = "Slackwater Hack-mas demo (NOAA public data)"
+
+// Reasons an hour is never recommended, however well it scores. The page, the agent and the checker all use this list.
+function reasonsToAvoid(period: ForecastPeriod, windMph: number): string[] {
+  const reasons: string[] = []
+  if (!inDaylight(Date.parse(period.startTime), Date.parse(period.endTime))) reasons.push("not fully in daylight")
+  if (windMph > 20) reasons.push("wind above 20 mph")
+  if (/thunder|storm|hurricane|tornado|squall|tropical|waterspout/i.test(period.shortForecast ?? "")) reasons.push("storms in the forecast")
+  return reasons
+}
 
 const clamp = (value: number, min = 0, max = 100) => Math.max(min, Math.min(max, value))
 
@@ -94,6 +104,7 @@ export function scoreConditions(periods: ForecastPeriod[], tides: TidePrediction
         tideScore,
         nearestTide,
         score,
+        avoid: reasonsToAvoid(period, windMph),
       }
     })
 }
@@ -168,6 +179,8 @@ async function discoverConnector(name: (typeof CONNECTOR_NAMES)[number]) {
 }
 
 const page = await Bun.file(new URL("./index.html", import.meta.url)).text()
+// The page's scripts, by exact name, so no path from the visitor reaches the disk.
+const scripts = new Map(await Promise.all(["catch-log.js", "waves.js", "sonar.js"].map(async (name) => [`/${name}`, await Bun.file(new URL(`./${name}`, import.meta.url)).text()] as const)))
 
 // Shared limit and short caches, so visitors can't flood NOAA or start a process per request.
 const allowApi = limiter(120, 60_000)
@@ -192,10 +205,12 @@ async function route(request: Request): Promise<Response> {
         return new Response("Read only", { status: 405, headers: { Allow: "GET, HEAD" } })
       }
       const url = new URL(request.url)
-      if (url.pathname.startsWith("/api/") && !allowApi()) {
+      if ((url.pathname.startsWith("/api/") || url.pathname === "/calendar.ics") && !allowApi()) {
         return Response.json({ error: "Too many requests" }, { status: 429, headers: { "Retry-After": "60" } })
       }
       if (url.pathname === "/") return new Response(page, { headers: { "Content-Type": "text/html; charset=utf-8" } })
+      const script = scripts.get(url.pathname)
+      if (script) return new Response(script, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" } })
       if (url.pathname === "/api/conditions") {
         try {
           return Response.json(await conditions(), { headers: { "Cache-Control": "public, max-age=300" } })
@@ -210,10 +225,18 @@ async function route(request: Request): Promise<Response> {
       if (url.pathname === "/api/runs") {
         try {
           const runs = await readRuns()
-          return Response.json({ intact: chainIsIntact(runs), runs: runs.slice(-10).reverse(), voices: VOICES })
+          // Older runs could pick a dark hour. The page is told, so it never shows one as a recommendation.
+          const saved = latestPick(runs)
+          return Response.json({ dark: !!saved && !inDaylight(Date.parse(saved.startTime)), intact: chainIsIntact(runs), runs: runs.slice(-10).reverse(), voices: VOICES })
         } catch {
           return Response.json({ intact: false, runs: [], error: "Run history is unreadable" }, { status: 500 })
         }
+      }
+      if (url.pathname === "/calendar.ics") {
+        const runs = await readRuns().catch(() => [])
+        const file = calendarFile(runs, Date.now(), url.searchParams.get("start"))
+        if (!file) return new Response("That pick has passed or been replaced. Go back and reload the page for the current one.", { status: 404 })
+        return new Response(file, { headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'attachment; filename="slackwater.ics"', "Cache-Control": "no-cache" } })
       }
       // Only the listed voices can be requested, so no path from the visitor reaches the disk.
       const clipFile = clipFromPath(url.pathname)
