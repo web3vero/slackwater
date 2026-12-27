@@ -1,0 +1,16 @@
+name: Slackwater got it wrong
+description: Tell us what it said and what was true.
+labels: [wrong-answer]
+body:
+  - type: input
+    id: when
+    attributes: { label: "When did you look?", placeholder: "Dec 28, 7:15 AM Eastern" }
+    validations: { required: true }
+  - type: textarea
+    id: said
+    attributes: { label: "What did Slackwater say?" }
+    validations: { required: true }
+  - type: textarea
+    id: truth
+    attributes: { label: "What was actually true, and how do you know?" }
+    validations: { required: true }

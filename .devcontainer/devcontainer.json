@@ -1,0 +1,9 @@
+{
+  "name": "Slackwater",
+  "image": "mcr.microsoft.com/devcontainers/base:bookworm",
+  "forwardPorts": [
+    4180
+  ],
+  "postCreateCommand": "curl -fsSL https://bun.sh/install | bash -s bun-v1.3.14",
+  "postAttachCommand": "~/.bun/bin/bun index.ts"
+}

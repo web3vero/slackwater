@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Slackwater by Web3Vero | Coastal conditions desk</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E⛵%3C/text%3E%3C/svg%3E">
+  <meta name="author" content="Web3Vero">
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f3f7f5;
+      --muted: #a9b9b6;
+      --dim: #7e9691;
+      --surface: #10252c;
+      --surface-raised: #162f37;
+      --line: #29464d;
+      --sea: #85dfc3;
+      --sky: #a2cce0;
+      --sand: #e2c895;
+      --danger: #f0a098;
+      --radius: 10px;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: #0a1b22; color: var(--ink); }
+    a { color: var(--sea); text-underline-offset: 3px; }
+    button { font: inherit; }
+    .shell { width: min(1180px, calc(100% - 40px)); margin: 0 auto; padding: 26px 0 56px; }
+    .masthead { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-bottom: 26px; border-bottom: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid #4a786f; border-radius: 50%; color: var(--sea); font: 700 19px Georgia, serif; }
+    .brand-name { font-size: 14px; font-weight: 760; letter-spacing: .12em; }
+    .brand-caption { margin-top: 3px; color: var(--muted); font-size: 12px; letter-spacing: .13em; text-transform: uppercase; }
+    .mast-right { display: flex; align-items: center; gap: 18px; color: var(--muted); font-size: 12px; }
+    .live { display: inline-flex; align-items: center; gap: 8px; padding: 8px 11px; border: 1px solid #315d54; border-radius: 999px; color: var(--sea); background: #112b2d; font-weight: 650; }
+    .live::before { width: 7px; height: 7px; border-radius: 50%; background: var(--sea); content: ""; }
+    .hero { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(270px, .7fr); gap: 36px; align-items: end; padding: 54px 0 34px; }
+    h1 { max-width: 720px; margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(38px, 6vw, 66px); line-height: .99; font-weight: 500; letter-spacing: -.035em; }
+    .lede { max-width: 590px; margin: 17px 0 0; color: #b5c6c3; font-size: 16px; line-height: 1.55; }
+    .hero-side { display: flex; align-items: end; justify-content: space-between; gap: 16px; padding: 18px 0; border-top: 1px solid var(--line); }
+    .hero-label { color: var(--dim); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+    .hero-location { margin-top: 6px; font-size: 19px; font-weight: 650; }
+    .refresh { border: 1px solid #4d7970; border-radius: 6px; padding: 10px 14px; color: var(--sea); background: transparent; cursor: pointer; }
+    .refresh:hover { background: #18363a; }
+    .refresh:focus-visible, a:focus-visible { outline: 2px solid var(--sand); outline-offset: 3px; }
+    .refresh[disabled] { opacity: .55; cursor: progress; }
+    .main-grid { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 18px; align-items: start; }
+    .panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+    .score-panel { padding: 24px; }
+    .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 20px; }
+    .section-head h2 { margin: 0; font: 500 23px Georgia, "Times New Roman", serif; }
+    .section-head p { margin: 0; color: var(--muted); font-size: 12px; }
+    .next-score { display: grid; grid-template-columns: 148px 1fr; gap: 24px; align-items: center; padding: 18px; border: 1px solid #33575a; border-radius: 8px; background: #122a31; }
+    .score-ring { display: grid; align-content: center; justify-items: center; width: 132px; height: 132px; padding: 10px; border: 5px solid var(--sea); border-radius: 50%; }
+    .score-number { color: var(--sea); font: 500 44px Georgia, "Times New Roman", serif; line-height: 1; }
+    .score-denom { margin-top: 5px; color: var(--muted); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+    .next-window { margin: 0; font: 500 26px Georgia, "Times New Roman", serif; }
+    .next-conditions { margin: 10px 0 0; color: #c5d2cf; font-size: 13px; line-height: 1.55; }
+    .score-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+    .chip { padding: 6px 9px; border: 1px solid #36525a; border-radius: 5px; color: #d2dfdc; font-size: 12px; }
+    .component-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: 13px 0 25px; }
+    .component { padding: 13px 14px; border: 1px solid var(--line); border-radius: 7px; background: #0f2229; }
+    .component-label { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; }
+    .component-value { margin-top: 6px; color: var(--ink); font: 500 21px Georgia, "Times New Roman", serif; }
+    .component-bar { height: 3px; margin-top: 9px; border-radius: 4px; background: #20393d; }
+    .component-fill { height: 100%; border-radius: inherit; background: var(--sea); }
+    .hours { border-top: 1px solid var(--line); }
+    .hour-row { display: grid; grid-template-columns: 92px minmax(90px, 1fr) 84px minmax(140px, 1.1fr); align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid #223b42; }
+    .hour-time { color: #d7e2df; font-size: 12px; font-weight: 650; }
+    .bar-track { height: 7px; overflow: hidden; border-radius: 7px; background: #263f44; }
+    .bar { height: 100%; border-radius: inherit; background: var(--sea); }
+    .hour-score { color: var(--sea); font-size: 12px; font-weight: 700; text-align: right; }
+    .hour-conditions { color: var(--muted); font-size: 12px; line-height: 1.4; }
+    .side-column { display: grid; gap: 18px; }
+    .source-panel, .connector-panel { padding: 20px; }
+    .side-title { margin: 0 0 17px; font: 500 21px Georgia, "Times New Roman", serif; }
+    .source-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 11px 0; border-top: 1px solid #223b42; }
+    .source-name { font-size: 12px; font-weight: 650; }
+    .source-note { margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+    .source-link { align-self: start; color: var(--sea); font-size: 12px; }
+    .connector { padding: 12px 0; border-top: 1px solid #223b42; }
+    .connector-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+    .connector-name { font-size: 12px; font-weight: 700; }
+    .connector-state { color: var(--sand); font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .07em; }
+    .connector-desc { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .note { margin: 12px 0 0; color: var(--dim); font-size: 12px; line-height: 1.5; }
+    .status-line { min-height: 18px; margin: 14px 0 0; color: var(--muted); font-size: 12px; }
+    .error { color: var(--danger); }
+    .footer { display: flex; justify-content: space-between; gap: 20px; margin-top: 20px; padding-top: 15px; border-top: 1px solid var(--line); color: var(--dim); font-size: 12px; line-height: 1.5; }
+    .footer strong { color: #bccbc8; font-weight: 600; }
+    @media (max-width: 820px) {
+      .hero { grid-template-columns: 1fr; gap: 24px; padding-top: 38px; }
+      .hero-side { max-width: none; }
+      .main-grid { grid-template-columns: 1fr; }
+      .side-column { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .shell { width: min(100% - 26px, 1180px); padding-top: 15px; }
+      .masthead { padding-bottom: 17px; }
+      .mast-right { gap: 8px; font-size: 12px; }
+      .mast-right .date { display: none; }
+      .hero { padding: 33px 0 24px; }
+      .lede { font-size: 14px; }
+      .score-panel { padding: 15px; }
+      .next-score { grid-template-columns: 92px 1fr; gap: 15px; padding: 13px; }
+      .score-ring { width: 88px; height: 88px; border-width: 4px; }
+      .score-number { font-size: 32px; }
+      .score-denom { margin-top: 2px; font-size: 9px; letter-spacing: .04em; white-space: nowrap; }
+      .next-window { font-size: 20px; }
+      .component-grid { grid-template-columns: 1fr; }
+      .component { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 3px 8px; padding: 10px 12px; }
+      .component-value { margin-top: 0; }
+      .component-bar { grid-column: 1 / -1; margin-top: 4px; }
+      .hour-row { grid-template-columns: 76px minmax(50px, 1fr) 84px; gap: 8px; }
+      .hour-conditions { grid-column: 1 / -1; padding-left: 1px; }
+      .side-column { grid-template-columns: 1fr; }
+      .footer { display: block; }
+      .footer > * + * { margin-top: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <div class="brand" aria-label="Slackwater by Web3Vero">
+        <div class="brand-mark" aria-hidden="true">S</div>
+        <div><div class="brand-name">SLACKWATER</div><div class="brand-caption">by Web3Vero · Coastal conditions desk</div></div>
+      </div>
+      <div class="mast-right"><span class="date" id="today"></span><span class="live" id="live-state">NOAA feed</span></div>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="page-title">
+        <div>
+          <h1 id="page-title">Find the calm between the tides.</h1>
+          <p class="lede">A transparent planning score built from NOAA hourly wind, rain probability and nearby tide predictions. See the inputs before you trust the number.</p>
+        </div>
+        <div class="hero-side">
+          <div><div class="hero-label">Forecast point</div><div class="hero-location" id="location">Vero Beach, Florida</div></div>
+          <button class="refresh" id="refresh" type="button">Refresh NOAA</button>
+        </div>
+      </section>
+
+      <section class="main-grid" aria-label="Conditions and connectors">
+        <div class="panel score-panel">
+          <div class="section-head"><h2>Best in the next 24 hours</h2><p id="freshness">Loading NOAA data…</p></div>
+          <div class="next-score" aria-live="polite">
+            <div class="score-ring"><span class="score-number" id="score">—</span><span class="score-denom">out of 100</span></div>
+            <div>
+              <h3 class="next-window" id="next-window">Checking the forecast</h3>
+              <p class="next-conditions" id="next-conditions">NOAA source data will appear here when the feed responds.</p>
+              <div class="score-chips" id="chips"></div>
+            </div>
+          </div>
+          <div class="component-grid" id="components" aria-label="Score components"></div>
+          <div class="section-head"><h2>Coming hours</h2><p>Highest-scoring period first</p></div>
+          <div class="hours" id="hours" aria-live="polite"></div>
+          <p class="status-line" id="error" role="status"></p>
+        </div>
+
+        <aside class="side-column">
+          <section class="panel source-panel" aria-labelledby="checked-title">
+            <h2 class="side-title" id="checked-title">Checked pick, next 48 hours</h2>
+            <div class="source-row"><div><div class="source-name" id="checked-window">Loading the last run…</div><div class="source-note" id="checked-detail"></div></div></div>
+            <div class="source-row"><div><div class="source-name">Second opinion</div><div class="source-note" id="checked-verdict"></div></div></div>
+            <div class="source-row"><div><div class="source-name">Most similar saved window</div><div class="source-note" id="checked-memory"></div></div></div>
+            <div id="voice" hidden><label class="source-note" for="voice-pick">Voice </label><select id="voice-pick"></select><audio id="voice-audio" controls preload="none" style="width:100%;margin-top:10px"></audio></div>
+            <p class="note" id="checked-time"></p>
+          </section>
+
+          <section class="panel source-panel" aria-labelledby="sources-title">
+            <h2 class="side-title" id="sources-title">Signal sources</h2>
+            <div class="source-row"><div><div class="source-name">NWS hourly forecast</div><div class="source-note">Wind, direction and precipitation probability</div></div><a class="source-link" href="https://api.weather.gov/points/27.6386,-80.3973" target="_blank" rel="noreferrer">NOAA ↗</a></div>
+            <div class="source-row"><div><div class="source-name">Vero Beach tide predictions</div><div class="source-note">Predicted high and low water, station 8722125</div></div><a class="source-link" href="https://tidesandcurrents.noaa.gov/stationhome.html?id=8722125" target="_blank" rel="noreferrer">NOAA ↗</a></div>
+            <p class="note" id="source-time">Forecast and tide timestamps will be shown after refresh.</p>
+          </section>
+
+          <section class="panel connector-panel" aria-labelledby="connectors-title">
+            <h2 class="side-title" id="connectors-title">Personal agent links</h2>
+            <div class="connector" data-connector="pinecone"><div class="connector-head"><span class="connector-name">Pinecone memory</span><span class="connector-state">Checking</span></div><p class="connector-desc">Finds the most similar saved window.</p></div>
+            <div class="connector" data-connector="deepgram"><div class="connector-head"><span class="connector-name">Deepgram voice</span><span class="connector-state">Checking</span></div><p class="connector-desc">Reads the 48-hour pick aloud in three voices.</p></div>
+            <div class="connector" data-connector="box"><div class="connector-head"><span class="connector-name">Box archive</span><span class="connector-state">Checking</span></div><p class="connector-desc">Keeps a logbook file of each 48-hour pick.</p></div>
+            <p class="note">Gateway status only. No connector tokens are rendered or stored by this page.</p>
+          </section>
+        </aside>
+      </section>
+    </main>
+
+    <footer class="footer"><div><strong>Score method:</strong> wind 50%, rain 20%, nearest predicted high/low tide 30%. Missing inputs are not counted as zero.</div><div>Planning heuristic only. Not a navigation, surf or safety forecast.</div><div>Built and owned by <strong>Web3Vero</strong>.</div></footer>
+  </div>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+    const timeFmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+    const dateFmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
+    const niceTime = (value) => timeFmt.format(new Date(value));
+    // NOAA tide times arrive in GMT. Show the local clock time, so anyone can check it against NOAA.
+    const tideText = (tide) => `${tide.type === "H" ? "High" : "Low"} tide ${niceTime(`${tide.time.replace(" ", "T")}:00Z`)}`;
+    const safe = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+    const scoreLabel = (score) => score >= 80 ? "Quiet" : score >= 60 ? "Promising" : score >= 40 ? "Mixed" : "Restless";
+
+    function renderComponents(period) {
+      const values = [
+        ["Wind", period.windScore, `${period.windMph} mph`, "50%"],
+        ["Rain", period.rainScore, period.precipitationChance == null ? "Not reported" : `${period.precipitationChance}% chance`, "20%"],
+        ["Tide", period.tideScore, period.nearestTide ? tideText(period.nearestTide) : "Not reported", "30%"],
+      ];
+      el("components").innerHTML = values.map(([name, value, label, weight]) => {
+        const width = value == null ? 0 : Number(value);
+        return `<div class="component"><div class="component-label"><span>${safe(name)} <small>${safe(weight)}</small></span><span>${value == null ? "—" : `${safe(value)}/100`}</span></div><div class="component-value">${safe(label)}</div><div class="component-bar"><div class="component-fill" style="width:${width}%"></div></div></div>`;
+      }).join("");
+    }
+
+    function renderConditions(data) {
+      const upcoming = data.periods.slice(0, 24);
+      const ranked = [...upcoming].sort((a, b) => b.score - a.score);
+      const best = ranked[0];
+      el("location").textContent = data.location;
+      el("today").textContent = dateFmt.format(new Date());
+      el("freshness").textContent = `NOAA updated ${dateFmt.format(new Date(data.updatedAt))} · ${niceTime(data.updatedAt)}`;
+      if (!best) {
+        el("error").textContent = "No future forecast periods are available yet.";
+        el("error").className = "status-line error";
+        return;
+      }
+      el("score").textContent = best.score;
+      el("next-window").textContent = `${niceTime(best.startTime)} – ${niceTime(best.endTime)}`;
+      el("next-conditions").textContent = `${scoreLabel(best.score)} conditions · ${best.forecast}. Score is a planning aid, not a safety call.`;
+      el("chips").innerHTML = `<span class="chip">${safe(best.windMph)} mph ${safe(best.windDirection)}</span><span class="chip">${best.precipitationChance == null ? "Rain chance unreported" : `${safe(best.precipitationChance)}% rain chance`}</span><span class="chip">${best.nearestTide ? safe(tideText(best.nearestTide)) : "Tide unavailable"}</span>`;
+      renderComponents(best);
+      el("hours").innerHTML = ranked.slice(0, 8).map((period) => `<div class="hour-row"><div class="hour-time">${safe(dateFmt.format(new Date(period.startTime)))}<br>${safe(niceTime(period.startTime))}</div><div class="bar-track" aria-label="Score ${safe(period.score)}"><div class="bar" style="width:${safe(period.score)}%"></div></div><div class="hour-score">${safe(period.score)} · ${safe(scoreLabel(period.score))}</div><div class="hour-conditions">${safe(period.forecast)} · wind ${safe(period.windMph)} mph ${safe(period.windDirection)} · ${period.precipitationChance == null ? "rain n/r" : `${safe(period.precipitationChance)}% rain`}</div></div>`).join("");
+      el("source-time").textContent = `NWS update: ${new Date(data.updatedAt).toISOString()} · NOAA tide station ${safe(data.station)}, prediction feed in GMT.`;
+      el("error").textContent = "";
+      el("error").className = "status-line";
+      window.slackwaterData = data;
+    }
+
+    // Shows the agent's last scheduled run. Text is set with textContent, never as HTML.
+    async function loadChecked() {
+      try {
+        const data = await (await fetch("/api/runs", { cache: "no-store" })).json();
+        // The 24-hour runs only feed memory; show the main 48-hour pick.
+        const latest = data.runs.find((r) => r.body.horizonHours !== 24);
+        const run = latest?.body;
+        if (!data.intact || !run) throw new Error();
+        const local = (iso) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric" }).format(new Date(iso));
+        const pick = run.recommended;
+        // Windows are one hour long.
+        const passed = pick && Date.parse(pick.startTime) + 3600000 < Date.now();
+        el("checked-window").textContent = pick ? `${local(pick.startTime)} · score ${pick.score}${passed ? " · passed" : ""}` : "No window recommended";
+        el("checked-detail").textContent = pick ? `${pick.forecast} · wind ${pick.windMph} mph · ${pick.precipitationChance}% rain${pick.tide ? ` · ${tideText(pick.tide)}` : ""}` : (run.failed ?? "The checker did not agree.");
+        el("checked-verdict").textContent = { agree: "A separate Sprite with no internet recalculated it and agreed.", veto: `Vetoed: ${(run.checker?.reasons ?? []).join(", ")}`, unavailable: "The checker could not be reached." }[run.checker?.verdict] ?? "Not checked.";
+        const memory = run.partners?.memory, near = memory?.similar?.[0];
+        el("checked-memory").textContent = near ? `${local(near.startTime)} · ${near.match}% match · scored ${near.score}` : memory?.status === "done" ? "Nothing similar saved yet. Memory grows daily." : "Memory unavailable for this run.";
+        el("checked-time").textContent = `Run ${latest.sequence} · checked ${local(run.at)} · history hash chain intact`;
+        // Offer the clip only if it was made for this exact window.
+        if (pick && !passed && run.partners?.voice?.status === "done") {
+          const choose = el("voice-pick"), audio = el("voice-audio");
+          for (const voice of data.voices) choose.add(new Option(voice.label, voice.id));
+          const load = () => { audio.src = `/audio/${choose.value}-${run.partners.voice.clip}.mp3`; };
+          choose.addEventListener("change", load); load();
+          el("voice").hidden = false;
+        }
+      } catch {
+        el("checked-window").textContent = "Run history unavailable";
+      }
+    }
+
+    async function loadConnectors() {
+      try {
+        const response = await fetch("/api/connectors", { cache: "no-store" });
+        const connectors = await response.json();
+        for (const connector of connectors) {
+          const card = document.querySelector(`[data-connector="${connector.name}"]`);
+          if (!card) continue;
+          const state = card.querySelector(".connector-state");
+          const labels = { connected: "Connected", restricted: "Restricted", available: "Not set up", none: "Not found", unknown: "Sprite only" };
+          state.textContent = labels[connector.match] ?? "Unknown";
+          if (connector.match === "connected") state.style.color = "var(--sea)";
+          else if (connector.match === "restricted") state.style.color = "var(--danger)";
+        }
+      } catch {
+        for (const state of document.querySelectorAll(".connector-state")) state.textContent = "Sprite only";
+      }
+    }
+
+    async function refresh() {
+      const button = el("refresh");
+      button.disabled = true;
+      el("live-state").textContent = "Updating";
+      el("error").textContent = "";
+      try {
+        const response = await fetch("/api/conditions", { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error ?? `HTTP ${response.status}`);
+        renderConditions(data);
+        el("live-state").textContent = "NOAA live";
+      } catch (error) {
+        el("live-state").textContent = "NOAA unavailable";
+        el("error").textContent = error instanceof Error ? error.message : "NOAA feed unavailable";
+        el("error").className = "status-line error";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    el("refresh").addEventListener("click", refresh);
+    el("today").textContent = dateFmt.format(new Date());
+    refresh();
+    loadConnectors();
+    loadChecked();
+  </script>
+</body>
+</html>
