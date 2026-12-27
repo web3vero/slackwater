@@ -43,7 +43,7 @@ async function call(url: string, init: RequestInit = {}, limitMs = 15_000) {
   return response
 }
 // The first call after a Sprite wakes can hang, so try up to three times with a short limit.
-// Only for calls that are safe to repeat: never for Deepgram (paid; it has its own single retry) or Box (would duplicate files).
+// Only for calls that are safe to repeat: never for Deepgram (paid; it has its own single retry) or Box writes (the upload has its own retry).
 export async function repeatable(url: string, init: RequestInit, limitMs = 5_000) {
   for (let attempt = 1; ; attempt++) {
     try {
@@ -134,7 +134,7 @@ export const speak = (p: Pick, clip: number, base = () => gateway("deepgram"), d
 })
 
 // Refuses any Box account that holds something other than our own folder.
-export const archive = (p: Pick, at: string, base = () => gateway("box")) => step("Box", base, async (url) => {
+export const archive = (p: Pick, at: string, base = () => gateway("box"), retryMs = 1_500) => step("Box", base, async (url) => {
   const root = await (await repeatable(`${url}/2.0/folders/0/items?limit=100`, {})).json() as { total_count: number; entries: { id: string; type: string; name: string }[] }
   const ours = root.entries.find((e) => e.type === "folder" && e.name === "Slackwater")
   if (root.total_count > (ours ? 1 : 0)) return { status: "skipped", detail: "Box account is not empty" }
@@ -143,6 +143,13 @@ export const archive = (p: Pick, at: string, base = () => gateway("box")) => ste
   form.append("attributes", JSON.stringify({ name: `forecast-${at.replace(/[:.]/g, "-")}.txt`, parent: { id: folder } }))
   form.append("file", new Blob([script(p)], { type: "text/plain" }), "forecast.txt")
   // Fly's gateway has its own address for Box uploads and refuses Box's usual ones.
-  await call(`${url}/upload/files/content`, { method: "POST", body: form })
-  return { status: "done" }
+  // One retry after a server error or a timeout. The file name is unique to this run and Box
+  // refuses a second file with the same name (409), so a retry can't leave two copies. A 409 on
+  // the retry means the first try was saved after all.
+  for (let attempt = 1; ; attempt++) {
+    const error = await call(`${url}/upload/files/content`, { method: "POST", body: form }).then(() => null, (e: Error) => e)
+    if (!error || (attempt === 2 && error.message === "HTTP 409")) return { status: "done" }
+    if (attempt === 2 || /^HTTP 4/.test(error.message)) throw error
+    await Bun.sleep(retryMs)
+  }
 })

@@ -121,3 +121,20 @@ test("a reading that arrives cut short is tried once more, then reported", async
   expect(await run()).toMatchObject({ status: "failed", detail: "Deepgram: audio was cut short" }); expect(calls).toBeLessThanOrEqual(VOICES.length * 2)
   flaky.stop(true)
 })
+
+test("Box upload retries one server error, treats a repeat as saved, and never retries a refusal", async () => {
+  // Each case lists the upload answers in order, then the expected result and number of uploads.
+  for (const [answers, status, uploads] of [[[500, 201], "done", 2], [[500, 409], "done", 2], [[500, 500], "failed", 2], [[403], "failed", 1], [[409], "failed", 1]] as const) {
+    let sent = 0
+    const box = Bun.serve({ port: 0, fetch: async (request) => {
+      const path = new URL(request.url).pathname
+      if (path.endsWith("/items")) return Response.json({ total_count: 1, entries: [{ id: "7", type: "folder", name: "Slackwater" }] })
+      const file = (await request.formData()).get("file") as File
+      expect(await file.text()).toContain("Vero Beach") // the retry must carry the whole file again
+      return Response.json({}, { status: answers[sent++] })
+    } })
+    expect(await archive(pick, "2026-12-27T11:30:00Z", async () => `http://127.0.0.1:${box.port}`, 1)).toMatchObject({ status })
+    expect(sent).toBe(uploads)
+    box.stop(true)
+  }
+})
